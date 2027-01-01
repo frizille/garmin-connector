@@ -168,6 +168,12 @@ def register_garmin_tools(mcp, secrets: Secrets) -> list[str]:
             title=tool.title,
             description=tool.description,
             annotations=tool.annotations,
+            meta={
+                **(getattr(tool, "meta", None) or {}),
+                # Explicit OAuth-only tool metadata for ChatGPT. Server-side
+                # authorization remains enforced by FastMCP/GitHub.
+                "securitySchemes": [{"type": "oauth2", "scopes": ["read:user"]}],
+            },
         )
         registered.append(tool.name)
     return registered
@@ -265,7 +271,24 @@ def build_app(secrets: Secrets | None = None, storage=None):
         auth=auth,
     )
     tools = register_garmin_tools(mcp, secrets)
-    log.info("%s ready with %d tools", VERSION, len(tools))
+
+    # Public-client discovery still requires the owner's OAuth session;
+    # this tool intentionally returns no identity, credentials or health data.
+    from mcp.types import ToolAnnotations
+
+    @mcp.tool(
+        name="garmin_connector_status",
+        description="Check whether the authenticated Garmin connector is responding. "
+                    "Does not query Garmin, verify its API key or return health data.",
+        annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
+                                    idempotentHint=True, openWorldHint=False),
+        meta={"securitySchemes": [{"type": "oauth2", "scopes": ["read:user"]}]},
+    )
+    def connector_status() -> dict[str, Any]:
+        return {"status": "authenticated", "version": VERSION,
+                "garmin_access": "read-only", "garmin_api_checked": False}
+
+    log.info("%s ready with %d tools", VERSION, len(tools) + 1)
 
     @mcp.custom_route("/healthz", methods=["GET"])
     async def healthz(_: Request):
