@@ -65,6 +65,8 @@ See [ios/README.md](ios/README.md).
 
 ## Optional ChatGPT MCP compatibility
 
+See [CHATGPT.md](CHATGPT.md) for the complete private app setup, discovery preflight, and authenticated test queries. No iOS app is needed for direct ChatGPT access.
+
 The existing OAuth redirect allowlist remains unchanged unless the optional
 `chatgpt_redirect_uri` field is added to the existing Secrets Manager JSON.
 Set it to the **exact** callback shown in your ChatGPT MCP server management
