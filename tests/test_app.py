@@ -110,8 +110,11 @@ def test_tools_registered_minus_excluded():
     names = appmod.register_garmin_tools(mcp, FakeSecrets(GOOD))
     assert "garmin_get_day" in names and "garmin_search_activities" in names
     assert not set(names) & appmod.EXCLUDED_TOOLS
-    listed = {t.name for t in asyncio.run(mcp.list_tools())}
-    assert listed == set(names)
+    registered = asyncio.run(mcp.list_tools())
+    assert {t.name for t in registered} == set(names)
+    for tool in registered:
+        assert tool.meta["securitySchemes"] == [{"type": "oauth2", "scopes": ["read:user"]}]
+        assert tool.annotations.readOnlyHint is True
 
 
 def test_garmin_key_comes_from_secrets_manager():
