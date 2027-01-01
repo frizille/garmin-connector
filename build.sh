@@ -17,7 +17,7 @@ python3 -m pip install --quiet \
   --only-binary=:all: \
   -r src/requirements.txt
 
-cp src/app.py src/run.sh package/
+cp src/app.py src/health_bridge.py src/run.sh package/
 chmod +x package/run.sh
 find package -name "__pycache__" -prune -exec rm -rf {} +
 
