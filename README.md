@@ -21,7 +21,7 @@ Setup takes about 20 minutes, all in a browser. Running it costs about $0.40 a m
 
 ## v2 development preview
 
-The optional Apple Health bridge, historical gap reconciliation, and ChatGPT OAuth callback configuration are documented in [HEALTH_BRIDGE.md](HEALTH_BRIDGE.md). Current v1 deployment behavior remains unchanged until the update is explicitly deployed and configured.
+The optional Apple Health bridge, historical gap reconciliation, and ChatGPT OAuth callback configuration are documented in [HEALTH_BRIDGE.md](HEALTH_BRIDGE.md). Current v1 deployment behavior remains unchanged until the update is explicitly deployed and configured. See [CHATGPT.md](CHATGPT.md) to connect ChatGPT directly using the same MCP endpoint.
 
 ## What you need
 
