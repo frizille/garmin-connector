@@ -30,8 +30,9 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.routing import Route
+from health_bridge import make_bridge_handler, chatgpt_redirects
 
-VERSION = "garmin-connector v1"
+VERSION = "garmin-connector v2"
 
 log = logging.getLogger("garmin-connector")
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
@@ -241,6 +242,7 @@ def build_app(secrets: Secrets | None = None, storage=None):
             "https://claude.com/api/mcp/auth_callback",
             "http://localhost:*",
             "http://127.0.0.1:*",
+            *chatgpt_redirects(secret),
         ],
     )
     verifier_cls = make_allowlist_verifier(
@@ -269,6 +271,9 @@ def build_app(secrets: Secrets | None = None, storage=None):
     async def healthz(_: Request):
         return JSONResponse({"status": "ok", "version": VERSION})
 
+    mcp.custom_route("/v1/health/heart-rate", methods=["GET"])(
+        make_bridge_handler(secrets, os.environ.get("LOCAL_TIMEZONE") or "America/New_York")
+    )
     return mcp.http_app(path="/mcp", transport="http", stateless_http=True, json_response=True)
 
 
