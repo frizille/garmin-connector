@@ -30,8 +30,9 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.routing import Route
+from health_bridge import make_bridge_handler, chatgpt_redirects
 
-VERSION = "garmin-connector v1"
+VERSION = "garmin-connector v2"
 
 log = logging.getLogger("garmin-connector")
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
@@ -167,6 +168,12 @@ def register_garmin_tools(mcp, secrets: Secrets) -> list[str]:
             title=tool.title,
             description=tool.description,
             annotations=tool.annotations,
+            meta={
+                **(getattr(tool, "meta", None) or {}),
+                # Explicit OAuth-only tool metadata for ChatGPT. Server-side
+                # authorization remains enforced by FastMCP/GitHub.
+                "securitySchemes": [{"type": "oauth2", "scopes": ["read:user"]}],
+            },
         )
         registered.append(tool.name)
     return registered
@@ -241,6 +248,7 @@ def build_app(secrets: Secrets | None = None, storage=None):
             "https://claude.com/api/mcp/auth_callback",
             "http://localhost:*",
             "http://127.0.0.1:*",
+            *chatgpt_redirects(secret),
         ],
     )
     verifier_cls = make_allowlist_verifier(
@@ -263,12 +271,32 @@ def build_app(secrets: Secrets | None = None, storage=None):
         auth=auth,
     )
     tools = register_garmin_tools(mcp, secrets)
-    log.info("%s ready with %d tools", VERSION, len(tools))
+
+    # Public-client discovery still requires the owner's OAuth session;
+    # this tool intentionally returns no identity, credentials or health data.
+    from mcp.types import ToolAnnotations
+
+    @mcp.tool(
+        name="garmin_connector_status",
+        description="Check whether the authenticated Garmin connector is responding. "
+                    "Does not query Garmin, verify its API key or return health data.",
+        annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
+                                    idempotentHint=True, openWorldHint=False),
+        meta={"securitySchemes": [{"type": "oauth2", "scopes": ["read:user"]}]},
+    )
+    def connector_status() -> dict[str, Any]:
+        return {"status": "authenticated", "version": VERSION,
+                "garmin_access": "read-only", "garmin_api_checked": False}
+
+    log.info("%s ready with %d tools", VERSION, len(tools) + 1)
 
     @mcp.custom_route("/healthz", methods=["GET"])
     async def healthz(_: Request):
         return JSONResponse({"status": "ok", "version": VERSION})
 
+    mcp.custom_route("/v1/health/heart-rate", methods=["GET"])(
+        make_bridge_handler(secrets, os.environ.get("LOCAL_TIMEZONE") or "America/New_York")
+    )
     return mcp.http_app(path="/mcp", transport="http", stateless_http=True, json_response=True)
 
 

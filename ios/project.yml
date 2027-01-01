@@ -1,0 +1,24 @@
+name: HealthBridge
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  HealthBridge:
+    type: application
+    platform: iOS
+    sources: [HealthBridge]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.garminhealthbridge
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_ENTITLEMENTS: HealthBridge/HealthBridge.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: HealthBridge/Info.plist
+      properties:
+        CFBundleDisplayName: Garmin Health Bridge
+        UILaunchScreen: {}
+        NSHealthShareUsageDescription: Read existing heart rate records to avoid importing duplicates.
+        NSHealthUpdateUsageDescription: Fill missing heart rate and resting heart rate records from your Garmin account.
+        BGTaskSchedulerPermittedIdentifiers: [com.example.garminhealthbridge.refresh]
+        UIBackgroundModes: [fetch]

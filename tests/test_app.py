@@ -110,8 +110,11 @@ def test_tools_registered_minus_excluded():
     names = appmod.register_garmin_tools(mcp, FakeSecrets(GOOD))
     assert "garmin_get_day" in names and "garmin_search_activities" in names
     assert not set(names) & appmod.EXCLUDED_TOOLS
-    listed = {t.name for t in asyncio.run(mcp.list_tools())}
-    assert listed == set(names)
+    registered = asyncio.run(mcp.list_tools())
+    assert {t.name for t in registered} == set(names)
+    for tool in registered:
+        assert tool.meta["securitySchemes"] == [{"type": "oauth2", "scopes": ["read:user"]}]
+        assert tool.annotations.readOnlyHint is True
 
 
 def test_garmin_key_comes_from_secrets_manager():
@@ -187,3 +190,18 @@ def test_tool_call_end_to_end_with_mocked_garmin(monkeypatch):
     result = asyncio.run(go())
     assert seen["key"] == "test-garmin-key"
     assert "Long run" in str(result.content)
+
+def test_bridge_disabled_without_digest():
+    with TestClient(appmod.build_app(FakeSecrets(GOOD), storage=memory_store())) as c:
+        assert c.get("/v1/health/heart-rate", params={"date":"2026-12-15"}).status_code == 404
+
+
+def test_chatgpt_exact_callback_optional():
+    callback = "https://chatgpt.com/connector/oauth/test-123"
+    with TestClient(appmod.build_app(FakeSecrets(dict(GOOD, chatgpt_redirect_uri=callback)), storage=memory_store())) as c:
+        payload = {"redirect_uris":[callback], "client_name":"ChatGPT", "token_endpoint_auth_method":"none",
+                   "grant_types":["authorization_code","refresh_token"], "response_types":["code"]}
+        assert c.post("/register", json=payload).status_code == 201
+        payload["redirect_uris"] = ["https://chatgpt.com/connector/oauth/different"]
+        assert c.post("/register", json=payload).status_code == 400
+
